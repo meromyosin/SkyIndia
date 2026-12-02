@@ -1,6 +1,7 @@
 package com.skyindia.flights.ui
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.skyindia.flights.data.FlightRepository
 import com.skyindia.flights.model.Airport
@@ -41,12 +42,13 @@ data class FlightUiState(
         }
 }
 
-class FlightViewModel : ViewModel() {
+class FlightViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(FlightUiState())
     val uiState: StateFlow<FlightUiState> = _uiState.asStateFlow()
 
     init {
+        FlightRepository.initWorldAirports(application)
         refreshFlights()
     }
 
@@ -66,8 +68,9 @@ class FlightViewModel : ViewModel() {
     }
 
     fun selectRoute(originCode: String, destCode: String) {
-        val origin = FlightRepository.majorIndianAirports.find { it.code == originCode } ?: return
-        val dest = FlightRepository.majorIndianAirports.find { it.code == destCode } ?: return
+        val pool = FlightRepository.allAirports.ifEmpty { FlightRepository.majorIndianAirports }
+        val origin = pool.find { it.code == originCode } ?: return
+        val dest = pool.find { it.code == destCode } ?: return
         _uiState.update { it.copy(origin = origin, destination = dest) }
         refreshFlights()
     }

@@ -1,5 +1,6 @@
 package com.skyindia.flights.data
 
+import android.content.Context
 import com.skyindia.flights.BuildConfig
 import com.skyindia.flights.model.Airport
 import com.skyindia.flights.model.BookingApp
@@ -8,11 +9,40 @@ import com.skyindia.flights.model.FlightOffer
 import com.skyindia.flights.model.ProviderPrice
 import com.skyindia.flights.network.NetworkClient
 import com.skyindia.flights.network.PartnerApiRegistry
+import org.json.JSONArray
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 object FlightRepository {
+
+    @Volatile
+    var allAirports: List<Airport> = emptyList()
+        private set
+
+    fun initWorldAirports(context: Context) {
+        if (allAirports.isNotEmpty()) return
+        runCatching {
+            val json = context.assets.open("airports.json").bufferedReader().use { it.readText() }
+            val arr = JSONArray(json)
+            val list = ArrayList<Airport>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                list.add(
+                    Airport(
+                        code = obj.getString("code"),
+                        city = obj.getString("city"),
+                        name = obj.getString("name"),
+                        country = obj.getString("country"),
+                        isInternational = obj.getBoolean("intl")
+                    )
+                )
+            }
+            allAirports = list
+        }.onFailure {
+            allAirports = majorIndianAirports
+        }
+    }
 
     val majorIndianAirports = listOf(
         Airport("DEL", "New Delhi", "Indira Gandhi International"),

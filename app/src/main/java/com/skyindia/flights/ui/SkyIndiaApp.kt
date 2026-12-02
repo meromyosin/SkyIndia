@@ -30,19 +30,19 @@ import androidx.compose.material.icons.filled.FlightTakeoff
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.skyindia.flights.data.FlightRepository
 import com.skyindia.flights.model.Airport
@@ -292,7 +293,7 @@ private fun AirportPicker(
     onSelect: (Airport) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var showDialog by remember { mutableStateOf(false) }
 
     Box(modifier = modifier) {
         Column(
@@ -300,7 +301,7 @@ private fun AirportPicker(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(SurfaceBg)
-                .clickable { expanded = true }
+                .clickable { showDialog = true }
                 .padding(12.dp)
         ) {
             Text(
@@ -320,17 +321,76 @@ private fun AirportPicker(
                 maxLines = 1
             )
         }
+    }
 
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            FlightRepository.majorIndianAirports.forEach { airport ->
-                val tag = if (airport.isInternational) " • ${airport.country}" else ""
-                DropdownMenuItem(
-                    text = { Text("${airport.code} - ${airport.city}$tag") },
-                    onClick = {
-                        onSelect(airport)
-                        expanded = false
+    if (showDialog) {
+        var query by remember { mutableStateOf("") }
+        val pool = remember { FlightRepository.allAirports.ifEmpty { FlightRepository.majorIndianAirports } }
+        val filtered = remember(query, pool) {
+            val q = query.trim().lowercase()
+            if (q.isEmpty()) {
+                pool.take(80)
+            } else {
+                pool.filter {
+                    it.code.lowercase().contains(q) ||
+                        it.city.lowercase().contains(q) ||
+                        it.country.lowercase().contains(q) ||
+                        it.name.lowercase().contains(q)
+                }.take(80)
+            }
+        }
+
+        Dialog(onDismissRequest = { showDialog = false }) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color.White,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(480.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Select $label Airport (${pool.size} worldwide)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = { Text("Search code, city, or country...") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    LazyColumn(modifier = Modifier.weight(1f)) {
+                        items(filtered, key = { it.code }) { airport ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onSelect(airport)
+                                        showDialog = false
+                                    }
+                                    .padding(vertical = 10.dp, horizontal = 4.dp)
+                            ) {
+                                Text(
+                                    text = "${airport.code} — ${airport.city}, ${airport.country}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = airport.name,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                            HorizontalDivider(color = Color(0xFFF0F2F5))
+                        }
                     }
-                )
+                }
             }
         }
     }
