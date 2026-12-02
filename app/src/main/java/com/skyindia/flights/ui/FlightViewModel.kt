@@ -12,11 +12,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 data class FlightUiState(
     val origin: Airport = FlightRepository.majorIndianAirports[0], // DEL
     val destination: Airport = FlightRepository.majorIndianAirports[1], // BOM
-    val selectedDate: String = "Tomorrow",
+    val selectedDate: String = LocalDate.now().plusDays(1).format(DateTimeFormatter.ofPattern("dd MMM yyyy")),
+    val selectedDateIso: String = LocalDate.now().plusDays(1).toString(),
     val passengers: Int = 1,
     val cabinClass: CabinClass = CabinClass.ECONOMY,
     val sortOption: SortOption = SortOption.CHEAPEST,
@@ -67,8 +72,14 @@ class FlightViewModel : ViewModel() {
         refreshFlights()
     }
 
-    fun setDate(date: String) {
-        _uiState.update { it.copy(selectedDate = date) }
+    fun setDateMillis(utcMillis: Long) {
+        val localDate = Instant.ofEpochMilli(utcMillis)
+            .atZone(ZoneId.of("UTC"))
+            .toLocalDate()
+        val formatted = localDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
+        _uiState.update {
+            it.copy(selectedDate = formatted, selectedDateIso = localDate.toString())
+        }
         refreshFlights()
     }
 

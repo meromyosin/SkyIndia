@@ -3,7 +3,9 @@ package com.skyindia.flights.model
 data class Airport(
     val code: String,
     val city: String,
-    val name: String
+    val name: String,
+    val country: String = "India",
+    val isInternational: Boolean = false
 )
 
 enum class BookingApp(
@@ -85,6 +87,26 @@ data class FlightOffer(
             val m = durationMinutes % 60
             return "${h}h ${m}m"
         }
+
+    val departureTimeAmPm: String
+        get() = formatToAmPm(departureTime)
+
+    val arrivalTimeAmPm: String
+        get() = formatToAmPm(arrivalTime)
+}
+
+fun formatToAmPm(time24: String): String {
+    val parts = time24.split(":")
+    if (parts.size != 2) return time24
+    val hour24 = parts[0].toIntOrNull() ?: return time24
+    val min = parts[1].toIntOrNull() ?: return time24
+    val period = if (hour24 < 12) "AM" else "PM"
+    val hour12 = when {
+        hour24 == 0 -> 12
+        hour24 > 12 -> hour24 - 12
+        else -> hour24
+    }
+    return String.format("%02d:%02d %s", hour12, min, period)
 }
 
 enum class SortOption(val label: String) {

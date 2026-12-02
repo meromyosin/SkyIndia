@@ -24,15 +24,28 @@ object FlightRepository {
         Airport("GOI", "Goa", "Dabolim / Mopa"),
         Airport("PNQ", "Pune", "Pune Airport"),
         Airport("AMD", "Ahmedabad", "Sardar Vallabhbhai Patel"),
-        Airport("COK", "Kochi", "Cochin International")
+        Airport("COK", "Kochi", "Cochin International"),
+        // International hubs
+        Airport("DXB", "Dubai", "Dubai International", "UAE", isInternational = true),
+        Airport("SIN", "Singapore", "Changi Airport", "Singapore", isInternational = true),
+        Airport("LHR", "London", "Heathrow Airport", "UK", isInternational = true),
+        Airport("BKK", "Bangkok", "Suvarnabhumi Airport", "Thailand", isInternational = true),
+        Airport("DOH", "Doha", "Hamad International", "Qatar", isInternational = true),
+        Airport("KUL", "Kuala Lumpur", "KLIA", "Malaysia", isInternational = true),
+        Airport("FRA", "Frankfurt", "Frankfurt Airport", "Germany", isInternational = true),
+        Airport("JFK", "New York", "John F. Kennedy", "USA", isInternational = true),
+        Airport("SYD", "Sydney", "Kingsford Smith", "Australia", isInternational = true),
+        Airport("HKG", "Hong Kong", "Hong Kong International", "Hong Kong", isInternational = true)
     )
 
     val popularRoutes = listOf(
         "DEL" to "BOM",
-        "BLR" to "DEL",
+        "DEL" to "DXB",
+        "BOM" to "LHR",
+        "BLR" to "SIN",
         "BOM" to "GOI",
         "HYD" to "BLR",
-        "DEL" to "CCU"
+        "MAA" to "KUL"
     )
 
     private data class AirlineTemplate(
@@ -132,12 +145,15 @@ object FlightRepository {
     ): List<FlightOffer> {
         if (origin.code == destination.code) return emptyList()
 
+        val isIntlRoute = origin.isInternational || destination.isInternational
+        val intlFareMultiplier = if (isIntlRoute) 3.4 else 1.0
+        val intlDurationBonus = if (isIntlRoute) 180 else 0
         val routeSeed = abs((origin.code + destination.code + dateLabel).hashCode())
 
         return templates.mapIndexed { index, tpl ->
             val routeVariance = ((routeSeed + index * 137) % 900) - 300
-            val basePerPax = ((tpl.baseFare + routeVariance) * cabinClass.multiplier).roundToInt()
-                .coerceAtLeast(2499)
+            val basePerPax = (((tpl.baseFare + routeVariance) * intlFareMultiplier) * cabinClass.multiplier).roundToInt()
+                .coerceAtLeast(if (isIntlRoute) 11999 else 2499)
 
             val prices = BookingApp.entries.mapIndexed { appIdx, app ->
                 val appDelta = app.priceBias + ((routeSeed + appIdx * 47) % 240)
@@ -159,7 +175,7 @@ object FlightRepository {
                 destinationCode = destination.code,
                 departureTime = tpl.depTime,
                 arrivalTime = tpl.arrTime,
-                durationMinutes = tpl.durationMin,
+                durationMinutes = tpl.durationMin + intlDurationBonus,
                 stops = tpl.stops,
                 providerPrices = prices
             )

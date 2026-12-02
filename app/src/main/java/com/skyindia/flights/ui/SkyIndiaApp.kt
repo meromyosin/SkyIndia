@@ -25,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.FlightTakeoff
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -32,6 +33,8 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,8 +46,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -121,7 +126,7 @@ fun SkyIndiaApp(vm: FlightViewModel = viewModel()) {
                     onSelectOrigin = vm::setOrigin,
                     onSelectDestination = vm::setDestination,
                     onSwap = vm::swapAirports,
-                    onSelectDate = vm::setDate,
+                    onSelectDateMillis = vm::setDateMillis,
                     onChangePassengers = vm::setPassengers
                 )
             }
@@ -154,15 +159,42 @@ fun SkyIndiaApp(vm: FlightViewModel = viewModel()) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SearchCard(
     state: FlightUiState,
     onSelectOrigin: (Airport) -> Unit,
     onSelectDestination: (Airport) -> Unit,
     onSwap: () -> Unit,
-    onSelectDate: (String) -> Unit,
+    onSelectDateMillis: (Long) -> Unit,
     onChangePassengers: (Int) -> Unit
 ) {
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let(onSelectDateMillis)
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(16.dp),
@@ -202,33 +234,47 @@ private fun SearchCard(
             Spacer(Modifier.height(12.dp))
 
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                listOf("Today", "Tomorrow", "This Weekend").forEach { date ->
-                    FilterChip(
-                        selected = state.selectedDate == date,
-                        onClick = { onSelectDate(date) },
-                        label = { Text(date) }
-                    )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = SurfaceBg,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { showDatePicker = true }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = "Select Date",
+                            tint = PrimaryBlue,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = state.selectedDate,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
 
-                Spacer(Modifier.width(4.dp))
-
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = SurfaceBg,
                     modifier = Modifier.clickable {
-                        val next = if (state.passengers >= 4) 1 else state.passengers + 1
+                        val next = if (state.passengers >= 6) 1 else state.passengers + 1
                         onChangePassengers(next)
                     }
                 ) {
                     Text(
                         text = "${state.passengers} Pax",
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = PrimaryBlue
@@ -277,8 +323,9 @@ private fun AirportPicker(
 
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             FlightRepository.majorIndianAirports.forEach { airport ->
+                val tag = if (airport.isInternational) " • ${airport.country}" else ""
                 DropdownMenuItem(
-                    text = { Text("${airport.code} - ${airport.city}") },
+                    text = { Text("${airport.code} - ${airport.city}$tag") },
                     onClick = {
                         onSelect(airport)
                         expanded = false
@@ -376,7 +423,7 @@ private fun FlightCompareCard(
                     Spacer(Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = flight.departureTime,
+                            text = flight.departureTimeAmPm,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -386,7 +433,7 @@ private fun FlightCompareCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = flight.arrivalTime,
+                            text = flight.arrivalTimeAmPm,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
