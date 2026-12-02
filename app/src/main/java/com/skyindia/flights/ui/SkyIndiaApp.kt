@@ -103,9 +103,9 @@ fun SkyIndiaApp(vm: FlightViewModel = viewModel()) {
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Compare MakeMyTrip, Goibibo, ixigo & more",
+                                text = if (state.isLiveData) "Live API Fares" else "Estimated Fares (Demo)",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (state.isLiveData) BestGreen else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

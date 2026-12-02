@@ -140,7 +140,7 @@ object FlightRepository {
                                 app = app,
                                 priceInr = (base + delta).coerceAtLeast(1999),
                                 offerText = app.defaultOffer,
-                                deepLinkUrl = "${app.baseUrl}?from=${origin.code}&to=${destination.code}"
+                                deepLinkUrl = buildProviderSearchUrl(app, origin.code, destination.code, dateIso, passengers)
                             )
                         }.sortedBy { it.priceInr }
 
@@ -193,7 +193,7 @@ object FlightRepository {
                     app = app,
                     priceInr = finalPrice,
                     offerText = app.defaultOffer,
-                    deepLinkUrl = "${app.baseUrl}?from=${origin.code}&to=${destination.code}"
+                    deepLinkUrl = buildProviderSearchUrl(app, origin.code, destination.code, dateLabel, passengers)
                 )
             }.sortedBy { it.priceInr }
 
@@ -209,6 +209,32 @@ object FlightRepository {
                 stops = tpl.stops,
                 providerPrices = prices
             )
+        }
+    }
+
+    private fun buildProviderSearchUrl(
+        app: BookingApp,
+        origin: String,
+        destination: String,
+        dateStr: String,
+        passengers: Int
+    ): String {
+        val d = dateStr.replace("-", "")
+        return when (app) {
+            BookingApp.MAKEMYTRIP ->
+                "https://www.makemytrip.com/flight/search?itinerary=$origin-$destination-${LocalDate.now().plusDays(1)}&tripType=O&paxType=A-$passengers_C-0_I-0&intl=false&cabinClass=E"
+            BookingApp.GOIBIBO ->
+                "https://www.goibibo.com/flights/$origin-$destination-$d/"
+            BookingApp.IXIGO ->
+                "https://www.ixigo.com/search/result/flight?from=$origin&to=$destination&date=$d&adults=$passengers&children=0&infants=0&class=e"
+            BookingApp.CLEARTRIP ->
+                "https://www.cleartrip.com/flights/results?adults=$passengers&childs=0&infants=0&class=Economy&depart_date=${LocalDate.now().plusDays(1)}&from=$origin&to=$destination&intl=n"
+            BookingApp.EASEMYTRIP ->
+                "https://www.easemytrip.com/flights/$origin-$destination/"
+            BookingApp.YATRA ->
+                "https://flight.yatra.com/air-search-ui/dom2/trigger?type=O&viewName=normal&flexi=0&noOfSegments=1&origin=$origin&destination=$destination&ADT=$passengers&CHD=0&INF=0&class=Economy"
+            else ->
+                "${app.baseUrl}?from=$origin&to=$destination&adults=$passengers"
         }
     }
 }
